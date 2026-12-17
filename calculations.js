@@ -17,7 +17,7 @@ function calculate(l){
  let cash=0,used=0,returned=0,received=0,paid=0
  for(const t of [...l.tx].sort((a,b)=>a.date.localeCompare(b.date))){
  const {date,n,type,own,index}=t
- check(dateOK(date)&&valid(n)&&[0,1,2,3].includes(type)&&typeof t.note==='string'&&typeof t.ref==='string')
+ check(dateOK(date)&&valid(n)&&[0,1,2,3].includes(type)&&typeof t.note==='string'&&typeof t.ref==='string','Check the transaction date, amount and type.')
  if(t.deleted===true)continue
  if(type===0){cash+=n;received+=n;check(received<=sum,'Receipt exceeds Daryl’s balance.')}
  if(type===1){cash-=n;used+=n}
@@ -39,4 +39,18 @@ function calculate(l){
  }
  return {rows,cash,used,returned,received,paid,debt:sum-received,owe:used-returned,balance:sum-paid,next:rows.find(r=>r.left),first:rows.find(r=>r.me)}
 }
-if(typeof module!=='undefined')module.exports={calculate,monthly}
+if(typeof module!=='undefined')module.exports={calculate,monthly,paymentParts}
+
+function paymentParts(total,personal){
+ function parse(value){
+  if(!value)return 0
+  check(/^\d+(\.\d{1,2})?$/.test(value),'Use pesos with up to two decimal places.')
+  const result=Math.round(Number(value)*100)
+  check(Number.isSafeInteger(result)&&result<=1e12,'Enter a smaller amount.')
+  return result
+ }
+ const own=parse(personal),n=total?parse(total):own
+ check(n>0,personal?'Enter a positive payment.':'Enter a positive amount.')
+ check(own<=n,'Personal return cannot exceed the total payment.')
+ return {n,own}
+}

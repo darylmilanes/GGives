@@ -32,3 +32,31 @@ for(let i=0;i<500;i++){
  for(let r of s.rows)assert.equal(r.left,r.me+r.daryl+r.fund)
 }
 console.log('Allocation tests passed')
+
+const {paymentParts}=require('./calculations.js')
+function pay(total,personal){
+ const {n,own}=paymentParts(total,personal)
+ add(3,n,own)
+ return calculate(l)
+}
+l.tx=[]
+add(0,3000000)
+assert.equal(calculate(l).cash,3000000)
+add(1,500000)
+s=pay('','2000.25')
+assert.deepEqual([s.cash,s.owe,s.paid,s.returned,s.debt],[2500000,299975,200025,200025,3000000])
+s=pay('2999.75','999.75')
+assert.deepEqual([s.cash,s.owe,s.paid],[2300000,200000,500000])
+s=pay('1000','')
+assert.deepEqual([s.cash,s.owe,s.paid],[2200000,200000,600000])
+assert.throws(()=>paymentParts('',''))
+assert.throws(()=>paymentParts('','0'))
+assert.throws(()=>paymentParts('100','101'))
+assert.throws(()=>pay('','2000.01'))
+l.tx=[]
+add(0,500000);add(1,500000)
+s=pay('','5000')
+assert.deepEqual([s.cash,s.owe,s.paid],[0,0,500000])
+l.tx[2].deleted=true
+assert.equal(calculate(l).owe,500000)
+console.log('Personal return tests passed')

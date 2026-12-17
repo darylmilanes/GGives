@@ -8,7 +8,10 @@ const icon=k=>`<svg aria-hidden="true" viewBox="0 0 24 24" stroke="currentColor"
 const esc=x=>String(x).replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('"','&quot;')
 const money=n=>'₱'+(n/100).toLocaleString('en-US',{minimumFractionDigits:2,maximumFractionDigits:2})
 function cents(v){check(/^\d+(\.\d{1,2})?$/.test(v),'Enter pesos with up to two decimal places.');return Math.round(Number(v)*100)}
-const today=()=>new Intl.DateTimeFormat('sv-SE',{timeZone:'Asia/Manila'}).format(new Date())
+function today(){
+ const parts=new Intl.DateTimeFormat('en-US',{timeZone:'Asia/Manila',year:'numeric',month:'2-digit',day:'2-digit'}).formatToParts(new Date())
+ return ['year','month','day'].map(k=>parts.find(p=>p.type===k).value).join('-')
+}
 const pretty=d=>new Date(d+'T12:00Z').toLocaleDateString('en-US',{month:'short',day:'numeric',year:'numeric',timeZone:'UTC'})
 const types=['Received from Daryl','Money used','Money returned','Paid to GGives']
 const b=(a,t,c='')=>`<button type="button" class="${c}" data-a="${a}">${t}</button>`
@@ -55,7 +58,7 @@ function home(){
 }
 function render(){
  loan=loans[id];state=loan&&calculate(loan)
- $('header').innerHTML=ib('menu','menu')+'<img src="icon-192.png" alt=""><strong>GGives</strong><small style="margin-right:auto">v1.0</small>'+ib('refresh','refresh')
+ $('header').innerHTML=ib('menu','menu')+'<img src="icon-192.png" alt=""><strong>GGives</strong><small style="margin-right:auto">v1.1</small>'+ib('refresh','refresh')
  $('nav').innerHTML=['Home','Schedule','History'].map((n,i)=>b('page:'+i,icon(n)+n,page===i?'active':'')).join('')
  $('aside').innerHTML=loan?ib('plus','add'):''
  if(!loan){main.innerHTML=card('<h1>Plan your first payment</h1><p>Set up a loan to see what’s covered and when to put money back.</p>'+b('new','Set up loan','primary')+b('restore','Restore backup','blue')+'<small>Records stay on this device. Export backups before clearing data or changing phones.</small>');return}
@@ -70,6 +73,7 @@ function render(){
  html+=card(loan.tx.map((t,i)=>({...t,i})).reverse().sort((a,b)=>b.date.localeCompare(a.date)).filter(t=>(filter===5?t.deleted:!t.deleted&&(!filter||filter===t.type+1))&&t.date.startsWith(month)).map(t=>row('edit:'+t.i,types[t.type],(t.type%2?'−':'+')+money(t.n),pretty(t.date),t.own?'Includes '+money(t.own)+' personal':'')).join('')||'No transactions here yet.')
  }
  main.innerHTML=html
+ customChoices(main)
 }
 function reset(){filter=0;month='';render();scrollTo(0,0)}
 document.onchange=e=>{
@@ -81,7 +85,8 @@ document.onchange=e=>{
 function sheet(title,body,fn,label='Save',extra=''){
  dirty=false;editing=!!fn;submit=fn
  dlg.className=''
- dlg.innerHTML=`<form>${line('<h1>'+title+'</h1>',ib('close','close'))}${body}<div role="alert" class="error"></div>${fn?'<div class="actions">'+extra+b('close','Cancel')+'<button class="primary">'+label+'</button></div>':''}</form>`
+ dlg.innerHTML=`<form novalidate autocomplete="off">${line('<h1>'+title+'</h1>',ib('close','close'))}${body}<div role="alert" class="error"></div>${fn?'<div class="actions">'+extra+b('close','Cancel')+'<button class="primary">'+label+'</button></div>':''}</form>`
+ customChoices(dlg)
  if(!dlg.open)dlg.showModal()
  dlg.scrollTop=0
 }
@@ -99,11 +104,14 @@ dlg.onsubmit=async e=>{
  busy=true;try{await submit()}catch(err){fail(err)}finally{busy=false}
 }
 const val=k=>$('#'+k).value.trim()
-const field=(name,k,v='',mode='decimal',optional=false)=>`<label>${name}<input id="${k}" value="${esc(v)}" ${optional?'':'required'} ${mode==='date'?'type=date':'inputmode='+mode} maxlength="140"></label>`
+const field=(name,k,v='',mode='decimal',optional=false)=>mode==='date'
+ ?`<label>${name}<button class="dateField" aria-haspopup="dialog" type="button" id="${k}" value="${v}" data-date>${pretty(v)}</button></label>`
+ :`<label>${name}<input id="${k}" value="${esc(v)}" ${optional?'':'required'} inputmode="${mode}" autocorrect="off" spellcheck="false" maxlength="140"></label>`
 const amt=n=>(n/100).toFixed(2)
 function setup(i){
  const old=loans[i]
  sheet(old?'Edit loan':'Set up loan',field('Loan name','title',old?.name||'GGives '+(loans.length+1),'text')+field('Total payable including interest (₱)','total',old?amt(old.total):'')+field('Installments','count',old?.rows.length||'','numeric')+field('Monthly payment (₱)','regular',old?amt(old.rows[0].n):'')+field('First due date','start',old?.rows[0].date||today(),'date')+b('generate','Generate schedule','blue')+'<div id="schedule"></div>',()=>{
+ check(val('title'),'Enter a loan name.')
  const rows=[...document.querySelectorAll('#schedule .pair')].map((el,j)=>({date:val('d'+j),n:cents(val('n'+j))}))
  check(rows.length&&rows.length===+val('count'),'Generate and review your schedule first.')
  const list=structuredClone(loans),key=old?i:list.length
@@ -127,36 +135,39 @@ function transaction(type,i,index){
  const payment=type===3
  function draft(){
  const list=structuredClone(loans)
- const record={type,n:cents(val('amount')),date:val('date'),note:val('note'),ref:payment?val('ref'):'',own:payment?cents(val('own')||'0'):0,index:payment?+val('index'):0}
+ if(payment)check(val('amount')||val('own'),'Enter a total payment or a personal return.')
+ const {n,own}=paymentParts(val('amount'),payment?val('own'):'')
+ const record={type,n,date:val('date'),note:val('note'),ref:payment?val('ref'):'',own,index:payment?+val('index'):0}
  list[id].tx[i??loan.tx.length]=record
  return list
  }
  sheet(types[type],'<small>'+esc(loan.name)+' · Available '+money(state.cash)+' · To return '+money(state.owe)+'</small>'+
  field('Transaction date','date',t?.date||today(),'date')+
  (payment?`<label>Apply from installment<select id="index">${state.rows.map((r,j)=>opt(j,pretty(r.date)+' · '+money(r.left)+' left',j===p)).join('')}</select></label>`:'')+
- field('Amount (₱)','amount',t?amt(t.n):payment&&p>=0?amt(state.rows[p].left):'')+
+ field(payment?'Total payment (₱, optional with personal return)':'Amount (₱)','amount',t?amt(t.n):'','decimal',payment)+
  (type===2&&!t?b('all','Return all','blue'):'')+
- (payment?field('Included personal return (₱, optional)','own',t?.own?amt(t.own):'','decimal',true)+'<small>Only for money you used and are now paying directly. The remainder comes from available funds.</small>'+field('Reference (optional)','ref',t?.ref||'','text',true):'')+
+ (payment?field('Personal return (₱, optional)','own',t?.own?amt(t.own):'','decimal',true)+'<small>Paying directly? Enter just your personal return. For a mixed payment, include the return in the total.</small>'+field('Reference (optional)','ref',t?.ref||'','text',true):'')+
  field('Remarks (optional)','note',t?.note||'','text',true)+'<div id="preview"></div>',()=>save(draft()),'Save',t?ib('delete:'+i,'trash'):'')
  $('#date').max=today()
  function preview(){
- if(!val('amount')){$('#preview').textContent='';return}
+ if(!val('amount')&&!(payment&&val('own'))){$('#preview').textContent='';return}
  try{
- const s=calculate(draft()),f=s.first,old=state.first
- $('#preview').innerHTML=card('Available after saving · '+money(s.cash)+'<p>My next contribution<br>'+(old?pretty(old.date)+' → ':'')+(f?money(f.me)+' by '+pretty(f.date):'None')+'</p>')
+ const list=draft(),s=calculate(list[id]),f=s.first,old=state.first,rec=list[id].tx[i??loan.tx.length]
+ $('#preview').innerHTML=card((payment?'<b>GGives payment · '+money(rec.n)+'</b><p>Personal return '+money(rec.own)+' · From funds '+money(rec.n-rec.own)+'</p>':'')+'Available after saving · '+money(s.cash)+'<p>My next contribution<br>'+(old?pretty(old.date)+' → ':'')+(f?money(f.me)+' by '+pretty(f.date):'None')+'</p>')
  }catch(e){$('#preview').textContent=e.message}
  }
  $('#amount').oninput=preview
- if(type===1)$('#date').oninput=preview
+ $('#date').oninput=preview
  if(payment){
  $('#own').oninput=preview
- $('#index').onchange=()=>{$('#amount').value=amt(state.rows[+val('index')].left);preview()}
+ $('#index').onchange=preview
  }
  preview()
 }
 function toggle(i){let list=structuredClone(loans),t=list[id].tx[i];t.deleted=!t.deleted;return save(list)}
 dlg.oninput=e=>{
  dirty=true
+ $('.error').textContent=''
  if(['count','total','regular','start'].includes(e.target.id))$('#schedule').innerHTML=''
 }
 function download(csv){
@@ -171,7 +182,7 @@ $('#backup').onchange=async e=>{
  check(data.version===1&&Array.isArray(data.loans)&&data.loans.length)
  data.loans.forEach(l=>{calculate(l);check(l.tx.every(t=>typeof t.own==='number'&&typeof t.index==='number'&&[true,false,undefined].includes(t.deleted)))})
  confirmAction('Replace all local loans with '+data.loans.length+' from backup?',async()=>{await save(data.loans,0);page=0;reset()})
- }catch{sheet('Restore failed','Choose a valid GGives v1.0 JSON backup.')}
+ }catch{sheet('Restore failed','Choose a valid GGives JSON backup.')}
 }
 const menus=items=>items.map(([a,t])=>b(a,t,'menu')).join('')
 async function act(a,i){
@@ -180,7 +191,7 @@ async function act(a,i){
  case 'filter':filter=i;render();break
  case 'menu':
  dlg.className='drawer';dirty=false;submit=null
- dlg.innerHTML='<strong>GGives</strong>'+menus([['manage','Manage loans'],['backup','Backup & restore'],['help','How it works'],['install','Install app'],['refresh','Refresh app'],['about','About GGives']])
+ dlg.innerHTML='<strong tabindex="-1" autofocus>GGives</strong>'+menus([['manage','Manage loans'],['backup','Backup & restore'],['help','How it works'],['install','Install app'],['refresh','Refresh app'],['about','About GGives']])
  dlg.showModal();break
  case 'manage':sheet('Manage loans',loans.map((l,j)=>row('setup:'+j,esc(l.name),money(l.total),'Edit schedule')).join('')+b('new','Add loan','primary'));break
  case 'new':setup();break
@@ -191,7 +202,7 @@ async function act(a,i){
  case 'restore':$('#backup').click();break
  case 'help':sheet('How it works','<p>Enter past transactions in date order. Record receipts before spending on the same day. Each loan has separate funds.</p><p>Available cash covers the earliest unpaid months. Money used is due back in the final months. Daryl covers the rest. Check Home for shortages within seven days, even if your own contribution is due later.</p><p>Funded means cash is ready. Record Paid to GGives after sending payment. Extra payments roll forward. Tap history to correct entries or use Deleted to restore them.</p>');break
  case 'install':sheet('Install GGives','<p>iPhone · In Safari tap Share, then Add to Home Screen.</p><p>Android · In Chrome open the menu and choose Install app or Add to Home screen.</p>Install before entering records. Browser and installed storage may be separate. Export a backup to transfer data.');break
- case 'about':sheet('GGives v1.0','<p>Independent manual tracker. No connection to GCash, automatic payments, cloud sync or background reminders.</p>Amounts in PHP · Manila dates');break
+ case 'about':sheet('GGives v1.1','<p>Independent manual tracker. No connection to GCash, automatic payments, cloud sync or background reminders.</p>Amounts in PHP · Manila dates');break
  case 'plus':$('aside').innerHTML='<article>'+menus(types.map((t,j)=>['tx:'+j,t]))+'</article>'+ib('collapse','close');break
  case 'collapse':$('aside').innerHTML=ib('plus','add');break
  case 'tx':transaction(i);break
@@ -236,4 +247,90 @@ async function refresh(){
 // Refresh due-date labels when returning from the background.
 document.addEventListener('visibilitychange',()=>{
  if(!document.hidden&&db&&!dlg.open&&!busy&&loan)render()
+})
+
+// Keep the field and its draft mounted while the picker is open.
+function picker(title){
+ const d=document.createElement('dialog')
+ d.className='picker'
+ d.setAttribute('aria-label',title)
+ d.innerHTML=line('<h2>'+esc(title)+'</h2>','<button aria-label="Close">'+icon('close')+'</button>')+'<div class="options"></div>'
+ d.querySelector('button').onclick=()=>d.close()
+ d.onclose=()=>d.remove()
+ d.onclick=e=>{if(e.target===d&&e.clientY<d.getBoundingClientRect().top)d.close()}
+ document.body.append(d)
+ return d
+}
+function choose(d,field,value,label){
+ d.close()
+ field.value=value
+ field.textContent=label
+ field.dispatchEvent(new Event('input',{bubbles:true}))
+ field.dispatchEvent(new Event('change',{bubbles:true}))
+}
+function customChoices(root){
+ for(const select of root.querySelectorAll('select')){
+ const field=document.createElement('button')
+ field.type='button'
+ field.className='choice'
+ field.id=select.id
+ field.value=select.value
+ const title=select.getAttribute('aria-label')||'Apply from installment'
+ field.setAttribute('aria-haspopup','dialog')
+ const options=Array.from(select.options)
+ function update(){
+  field.textContent=options.find(o=>o.value===field.value)?.textContent||'Choose'
+  field.setAttribute('aria-label',title+', '+field.textContent)
+ }
+ field.addEventListener('input',update)
+ update()
+ select.replaceWith(field)
+ field.onclick=()=>{
+  const d=picker(title)
+  for(const o of options){
+   const el=document.createElement('button')
+   el.className='menu'
+   el.textContent=o.textContent
+   if(o.value===field.value){
+    el.classList.add('active');el.textContent+=' ✓';el.autofocus=true
+   }
+   el.onclick=()=>choose(d,field,o.value,o.textContent)
+   d.querySelector('.options').append(el)
+  }
+  d.showModal()
+ }
+ }
+}
+dlg.addEventListener('click',e=>{
+ const field=e.target.closest('[data-date]')
+ if(!field||field.disabled)return
+ const d=picker('Choose date'),body=d.querySelector('.options')
+ let cursor=field.value.slice(0,7)+'-01'
+ function paint(){
+  const base=new Date(cursor),year=base.getUTCFullYear(),monthIndex=base.getUTCMonth()
+  const title=base.toLocaleDateString('en-US',{month:'long',year:'numeric',timeZone:'UTC'})
+  body.innerHTML='<div class="line"><button aria-label="Previous month">‹</button><b aria-live="polite">'+title+'</b><button aria-label="Next month">›</button></div><div class="days"></div>'
+  const [prev,next]=body.querySelectorAll('button')
+  prev.onclick=()=>{cursor=monthly(cursor,-1);paint();body.querySelector('button').focus()}
+  next.onclick=()=>{cursor=monthly(cursor,1);paint();body.querySelectorAll('button')[1].focus()}
+  next.disabled=!!field.max&&cursor.slice(0,7)>=field.max.slice(0,7)
+  const grid=body.querySelector('.days'),now=today()
+  for(const name of ['Su','Mo','Tu','We','Th','Fr','Sa'])grid.innerHTML+='<small>'+name+'</small>'
+  for(let i=0;i<base.getUTCDay();i++)grid.append(document.createElement('span'))
+  const count=new Date(Date.UTC(year,monthIndex+1,0)).getUTCDate()
+  for(let i=1;i<=count;i++){
+   const date=cursor.slice(0,8)+String(i).padStart(2,'0'),day=document.createElement('button')
+   day.textContent=i;day.disabled=!!field.max&&date>field.max
+   day.setAttribute('aria-label',pretty(date))
+   if(date===now)day.className='active'
+   day.setAttribute('aria-pressed',String(date===field.value))
+   day.onclick=()=>choose(d,field,date,pretty(date))
+   grid.append(day)
+  }
+  const jump=document.createElement('button')
+  jump.className='blue';jump.textContent='Today · '+pretty(now)
+  jump.onclick=()=>choose(d,field,now,pretty(now))
+  body.append(jump)
+ }
+ paint();d.showModal()
 })

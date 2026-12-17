@@ -1,4 +1,4 @@
-# GGives v1.0
+# GGives v1.1
 
 Independent manual tracker for Daryl’s payments and his partner’s use of those funds. No GCash connection, automatic collections or background alerts.
 
@@ -19,3 +19,8 @@ Only app code and artwork belong in GitHub. IndexedDB is local to the browser an
 
 ## Verification
 Run `node test.cjs`. Before relying on records, check setup, editing, backup restore, offline launch, refresh and standalone layout on the intended phone. No live device or deployment verification included.
+
+## v1.1
+In Paid to GGives, leave the total blank and enter Personal return to pay directly. For a mixed payment enter the entire payment as Total and the amount you are returning as Personal return. These fields are never added together. A single history entry handles both effects. Editing a saved payment displays its full total.
+
+This release adds app-rendered calendar and option sheets, inline validation and stable field sizing. The operating system still provides the keyboard, backup file chooser and installation prompts. Refresh from the header when online. The database and v1.0 backup format are unchanged. No Firestore rules apply.

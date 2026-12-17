@@ -32,3 +32,31 @@ select{background:#e4eefc url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.or
 section:not(:empty){position:fixed;bottom:140px;left:50%;transform:translateX(-50%);background:#122e52;color:white;padding:12px 18px;border-radius:24px;z-index:5}
 .pair{display:grid;grid-template-columns:55% 1fr;gap:5px}.tabs{display:flex;overflow:auto}.tabs button{flex:1;font-size:12px;min-width:max-content}
 [hidden]{display:none!important}
+
+/* Shared geometry keeps text, date and choice controls stable on iOS. */
+label,.pair>*{min-width:0}
+.pair{grid-template-columns:minmax(0,1.15fr) minmax(0,1fr);gap:8px;align-items:end}
+input,.dateField,.choice{
+ -webkit-appearance:none;appearance:none;display:block;box-sizing:border-box;
+ width:100%;min-width:0;max-width:100%;height:46px;min-height:46px;max-height:46px;
+ padding:0 13px;margin:5px 0;border:1px solid transparent;border-radius:23px;
+ font:500 16px/44px -apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;
+ color:#142f55;text-align:left;background:#f0f5fb;white-space:nowrap;
+ overflow:hidden;text-overflow:ellipsis;outline:0;scroll-margin-block:72px;
+}
+.choice{padding-right:32px;background:#eaf2ff url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='16'%3E%3Cpath d='M3 6l5 5 5-5' stroke='%2317365D' fill='none'/%3E%3C/svg%3E") no-repeat right 12px center}
+.pair .dateField{padding-inline:8px;text-align:center;font-variant-numeric:tabular-nums}
+button{-webkit-tap-highlight-color:transparent}
+button:focus{outline:none}
+button:focus-visible{box-shadow:inset 0 0 0 2px #597da7}
+input:focus,.dateField:focus,.choice:focus{border-color:#7399c6;background-color:#f6f9ff;box-shadow:inset 0 0 0 1px #dce8f6;outline:none}
+.drawer strong:focus,.drawer button:focus{outline:none;box-shadow:none}
+.drawer button:focus-visible{background:#dbeaff;color:#154e94}
+.picker{padding:14px 20px calc(16px + var(--bottom));max-height:80dvh}
+.picker .menu{height:auto;text-align:left;white-space:normal;overflow-wrap:anywhere;padding:10px 14px}
+.days{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));text-align:center;gap:2px}
+.days button{min-width:0;padding:0;font-size:15px}
+.days [aria-pressed=true]{border:1px solid #2673cc;color:#074ba0}
+.picker button:disabled{opacity:.35}
+.options>.line button{font-size:24px}
+@media(max-width:359px){.pair{grid-template-columns:minmax(0,1fr);gap:0}.pair .dateField{text-align:left;padding-inline:13px}}
