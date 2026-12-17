@@ -5,7 +5,7 @@ const paths={
  History:'M3 12a9 9 0 1 0 3-7L3 8m0-5v5h5m4-1v6l4 2',
  add:'M5 12h14M12 5v14',close:'M5 5l14 14M19 5L5 19',trash:'M3 6h18M6 6l1 15h10l1-15M9 3h6'}
 const icon=k=>`<svg aria-hidden="true" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" fill="none"><path d="${paths[k]}"/></svg>`
-const esc=x=>String(x).replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('"','&quot;')
+const esc=x=>String(x).replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;').replaceAll('"','&quot;')
 const money=n=>'₱'+(n/100).toLocaleString('en-US',{minimumFractionDigits:2,maximumFractionDigits:2})
 function cents(v){check(/^\d+(\.\d{1,2})?$/.test(v),'Enter pesos with up to two decimal places.');return Math.round(Number(v)*100)}
 function today(){
@@ -13,7 +13,10 @@ function today(){
  return ['year','month','day'].map(k=>parts.find(p=>p.type===k).value).join('-')
 }
 const pretty=d=>new Date(d+'T12:00Z').toLocaleDateString('en-US',{month:'short',day:'numeric',year:'numeric',timeZone:'UTC'})
-const types=['Received from Daryl','Money used','Money returned','Paid to GGives']
+// Only pre-Borrower records use the original name.
+const borrowerName=l=>l?.borrower??'Daryl'
+const who=()=>esc(borrowerName(loan))
+const typesFor=l=>['Received from '+borrowerName(l),'Money used','Money returned','Paid to GGives']
 const b=(a,t,c='')=>`<button type="button" class="${c}" data-a="${a}">${t}</button>`
 const ib=(a,k)=>`<button type="button" aria-label="${k}" data-a="${a}">${icon(k)}</button>`
 const opt=(v,t,on)=>`<option value="${v}" ${on?'selected':''}>${esc(t)}</option>`
@@ -28,7 +31,7 @@ openDB.onerror=()=>main.textContent='Storage unavailable. Allow site data and re
 openDB.onsuccess=()=>{
  db=openDB.result
  const req=db.transaction('data').objectStore('data').get('ledger')
- req.onsuccess=()=>{if(req.result){loans=req.result.loans;rev=req.result.rev}render()}
+ req.onsuccess=()=>{if(req.result){loans=req.result.loans;rev=req.result.rev}render();if(!welcomeHidden())welcome()}
  req.onerror=()=>main.textContent='Could not read saved records. Reopen the app.'
 }
 async function save(list,selected=id){
@@ -42,7 +45,7 @@ async function save(list,selected=id){
  })
  rev++;loans=list;id=selected;dirty=false;dlg.close();render();toast('Saved')
 }
-const status=r=>!r.left?'Paid':r.date<today()?'Overdue':r.fund===r.left?'Fully funded':r.fund?'Partially funded':r.me&&r.daryl?'Shared':r.me?'To return':'Awaiting Daryl'
+const status=r=>!r.left?'Paid':r.date<today()?'Overdue':r.fund===r.left?'Fully funded':r.fund?'Partially funded':r.me&&r.daryl?'Shared':r.me?'To return':'Awaiting '+who()
 function home(){
  const {cash,debt,owe,balance,next:r,first:f,used,returned,paid,received,rows}=state
  const tile=(t,n,c)=>`<div><small>${t}</small><b class="${n?c:''}">${money(n)}</b></div>`
@@ -50,27 +53,27 @@ function home(){
  const through=rows.filter(x=>x.left&&x.fund===x.left).at(-1)
  const days=r?(Date.parse(r.date)-Date.parse(today()))/86400000:0
  return (r?`<article class="hero">${line('Next GGives payment',statusChip(r))}<strong>${money(r.left)}</strong>${pretty(r.date)} · ${days===0?'Due today':Math.abs(days)+' days '+(days<0?'overdue':'left')}</article>`:card('All GGives installments paid.'))+
- (r&&days<=7?`<div class="warn ${days<0?"used":r.left===r.fund?"returned":"pending"}">${days<0?'Overdue':days?'Due soon':'Due today'} · ${r.left>r.fund?money(r.left-r.fund)+' short. '+(r.daryl?money(r.daryl)+' expected from Daryl. ':'')+(r.me?money(r.me)+' to return.':''):'Funds ready. Record payment once sent.'}</div>`:'')+
- card(`<div class="grid">${tile('Daryl’s balance',debt,'received')}${tile('Available funds',cash,'green')}${tile('My outstanding balance',owe,'red')}${tile('GGives balance',balance,'red')}</div>`)+
+ (r&&days<=7?`<div class="warn ${days<0?"used":r.left===r.fund?"returned":"pending"}">${days<0?'Overdue':days?'Due soon':'Due today'} · ${r.left>r.fund?money(r.left-r.fund)+' short. '+(r.daryl?money(r.daryl)+' expected from '+who()+'. ':'')+(r.me?money(r.me)+' to return.':''):'Funds ready. Record payment once sent.'}</div>`:'')+
+ card(`<div class="grid">${tile(who()+'’s balance',debt,'received')}${tile('Available funds',cash,'green')}${tile('My outstanding balance',owe,'red')}${tile('GGives balance',balance,'red')}</div>`)+
  card(line('<h2>My next contribution</h2>',icon('Schedule'))+(f?`<strong class="pending">${money(f.me)}</strong> by ${pretty(f.date)}`:'No money to return.')+
- '<small>'+(through?'Funds cover payments through '+pretty(through.date)+'. ':'')+(debt?'Projection assumes Daryl pays on schedule.':'Daryl has paid in full.')+'</small>')+
- card('<h2>Progress</h2>'+bar('Daryl’s payments',received,loan.total)+bar('GGives payments',paid,loan.total)+(used?bar('Money returned',returned,used):''))
+ '<small>'+(through?'Funds cover payments through '+pretty(through.date)+'. ':'')+(debt?'Projection assumes '+who()+' pays on schedule.':who()+' has paid in full.')+'</small>')+
+ card('<h2>Progress</h2>'+bar(who()+'’s payments',received,loan.total)+bar('GGives payments',paid,loan.total)+(used?bar('Money returned',returned,used):''))
 }
 function render(){
  loan=loans[id];state=loan&&calculate(loan)
- $('header').innerHTML=ib('menu','menu')+'<img src="icon-192.png" alt=""><strong>GGives</strong><small style="margin-right:auto">v1.2</small>'+ib('refresh','refresh')
+ $('header').innerHTML=ib('menu','menu')+'<img src="icon-192.png" alt=""><strong>GGives</strong><small style="margin-right:auto">v1.2.1</small>'+ib('refresh','refresh')
  $('nav').innerHTML=['Home','Schedule','History'].map((n,i)=>b('page:'+i,icon(n)+n,page===i?'active':'')).join('')
  $('aside').innerHTML=loan?ib('plus','add'):''
  if(!loan){main.innerHTML=card('<h1>Plan your first payment</h1><p>Set up a loan to see what’s covered and when to put money back.</p>'+b('new','Set up loan','primary')+b('restore','Restore backup','blue')+'<small>Records stay on this device. Export backups before clearing data or changing phones.</small>');return}
- let html=`<select aria-label="Current loan" id="loan">${loans.map((l,i)=>opt(i,l.name,id===i)).join('')}</select>`
+ let html=`<select aria-label="Current loan" id="loan">${loans.map((l,i)=>opt(i,l.name+' · '+borrowerName(l),id===i)).join('')}</select>`
  if(!page)html+=home()
  if(page===1){
  html+='<div class="tabs">'+['All','Upcoming','Paid','My share'].map((n,i)=>b('filter:'+i,n,i===filter?'active':'')).join('')+'</div>'
- html+=card(state.rows.map((r,i)=>[true,r.left,!r.left,r.me][filter]?row('detail:'+i,pretty(r.date),money(r.left||r.n),[r.fund?'Funded':'',r.daryl?'Daryl':'',r.me?'Me '+money(r.me):''].filter(Boolean).join(' · '),statusChip(r)):'').join('')||'No matching installments.')
+ html+=card(state.rows.map((r,i)=>[true,r.left,!r.left,r.me][filter]?row('detail:'+i,pretty(r.date),money(r.left||r.n),[r.fund?'Funded':'',r.daryl?who():'',r.me?'Me '+money(r.me):''].filter(Boolean).join(' · '),statusChip(r)):'').join('')||'No matching installments.')
  }
  if(page===2){
- html+=`<div class="pair"><select aria-label="Type" id="kind">${['All transactions',...types,'Deleted'].map((t,i)=>opt(i,t,filter===i)).join('')}</select><select aria-label="Month" id="months">${opt('','All months',!month)}${[...new Set(loan.tx.map(t=>t.date.slice(0,7)))].sort().reverse().map(m=>opt(m,m,m===month)).join('')}</select></div>`
- html+=card(loan.tx.map((t,i)=>({...t,i})).reverse().sort((a,b)=>b.date.localeCompare(a.date)).filter(t=>(filter===5?t.deleted:!t.deleted&&(!filter||filter===t.type+1))&&t.date.startsWith(month)).map(t=>row('edit:'+t.i,types[t.type],'<b class="'+transactionTones[t.type]+'">'+(t.type%2?'−':'+')+money(t.n)+'</b>',pretty(t.date),t.own?'Includes '+money(t.own)+' personal':'')).join('')||'No transactions here yet.')
+ html+=`<div class="pair"><select aria-label="Type" id="kind">${['All transactions',...typesFor(loan),'Deleted'].map((t,i)=>opt(i,t,filter===i)).join('')}</select><select aria-label="Month" id="months">${opt('','All months',!month)}${[...new Set(loan.tx.map(t=>t.date.slice(0,7)))].sort().reverse().map(m=>opt(m,m,m===month)).join('')}</select></div>`
+ html+=card(loan.tx.map((t,i)=>({...t,i})).reverse().sort((a,b)=>b.date.localeCompare(a.date)).filter(t=>(filter===5?t.deleted:!t.deleted&&(!filter||filter===t.type+1))&&t.date.startsWith(month)).map(t=>row('edit:'+t.i,esc(typesFor(loan)[t.type]),'<b class="'+transactionTones[t.type]+'">'+(t.type%2?'−':'+')+money(t.n)+'</b>',pretty(t.date),t.own?'Includes '+money(t.own)+' personal':'')).join('')||'No transactions here yet.')
  }
  main.innerHTML=html
  customChoices(main)
@@ -85,7 +88,7 @@ document.onchange=e=>{
 function sheet(title,body,fn,label='Save',extra=''){
  dirty=false;editing=!!fn;submit=fn
  dlg.className=''
- dlg.innerHTML=`<form novalidate autocomplete="off">${line('<h1>'+title+'</h1>',ib('close','close'))}${body}<div role="alert" class="error"></div>${fn?'<div class="actions">'+extra+b('close','Cancel')+'<button class="primary">'+label+'</button></div>':''}</form>`
+ dlg.innerHTML=`<form novalidate autocomplete="off">${line('<h1 tabindex="-1" autofocus>'+title+'</h1>',ib('close','close'))}${body}<div role="alert" class="error"></div>${fn?'<div class="actions">'+extra+b('close','Cancel')+'<button class="primary">'+label+'</button></div>':''}</form>`
  customChoices(dlg)
  if(!dlg.open)openLayer(dlg)
  dlg.scrollTop=0
@@ -110,12 +113,13 @@ const field=(name,k,v='',mode='decimal',optional=false)=>mode==='date'
 const amt=n=>(n/100).toFixed(2)
 function setup(i){
  const old=loans[i]
- sheet(old?'Edit loan':'Set up loan',field('Loan name','title',old?.name||'GGives '+(loans.length+1),'text')+field('Total payable including interest (₱)','total',old?amt(old.total):'')+field('Installments','count',old?.rows.length||'','numeric')+field('Monthly payment (₱)','regular',old?amt(old.rows[0].n):'')+field('First due date','start',old?.rows[0].date||today(),'date')+b('generate','Generate schedule','blue')+'<div id="schedule"></div>',()=>{
+ sheet(old?'Edit loan':'Set up loan',field('Loan name','title',old?.name||'GGives '+(loans.length+1),'text')+field('Borrower','borrower',old?borrowerName(old):'','text')+field('Total payable including interest (₱)','total',old?amt(old.total):'')+field('Installments','count',old?.rows.length||'','numeric')+field('Monthly payment (₱)','regular',old?amt(old.rows[0].n):'')+field('First due date','start',old?.rows[0].date||today(),'date')+b('generate','Generate schedule','blue')+'<div id="schedule"></div>',()=>{
  check(val('title'),'Enter a loan name.')
  const rows=[...document.querySelectorAll('#schedule .pair')].map((el,j)=>({date:val('d'+j),n:cents(val('n'+j))}))
  check(rows.length&&rows.length===+val('count'),'Generate and review your schedule first.')
  const list=structuredClone(loans),key=old?i:list.length
- list[key]={name:val('title'),total:cents(val('total')),rows,tx:old?.tx||[]}
+ check(val('borrower'),'Enter the borrower’s name.')
+ list[key]={borrower:val('borrower'),name:val('title'),total:cents(val('total')),rows,tx:old?.tx||[]}
  return save(list,key)
  })
  if(old){showRows(old.rows);if(old.tx.length)for(let k of ['total','regular','count','start'])$('#'+k).disabled=true}
@@ -141,7 +145,7 @@ function transaction(type,i,index){
  list[id].tx[i??loan.tx.length]=record
  return list
  }
- sheet('<span class="'+transactionTones[type]+'">'+types[type]+'</span>','<small>'+esc(loan.name)+' · Available '+money(state.cash)+' · To return '+money(state.owe)+'</small>'+
+ sheet('<span class="'+transactionTones[type]+'">'+esc(typesFor(loan)[type])+'</span>','<small>'+esc(loan.name)+' · Available '+money(state.cash)+' · To return '+money(state.owe)+'</small>'+
  field('Transaction date','date',t?.date||today(),'date')+
  (payment?`<label>Apply from installment<select id="index">${state.rows.map((r,j)=>opt(j,pretty(r.date)+' · '+money(r.left)+' left',j===p)).join('')}</select></label>`:'')+
  field(payment?'Total payment (₱, optional with personal return)':'Amount (₱)','amount',t?amt(t.n):'','decimal',payment)+
@@ -166,13 +170,14 @@ function transaction(type,i,index){
 }
 function toggle(i){let list=structuredClone(loans),t=list[id].tx[i];t.deleted=!t.deleted;return save(list)}
 dlg.oninput=e=>{
+ if(!editing)return
  dirty=true
  $('.error').textContent=''
  if(['count','total','regular','start'].includes(e.target.id))$('#schedule').innerHTML=''
 }
 function download(csv){
  const quote=x=>'"'+String(x).replace(/^([\s]*[=+@-])/,"'$1").replaceAll('"','""')+'"'
- const data=csv?'\ufeff'+[['Loan','Date','Type','Amount PHP','Personal PHP','Reference','Remarks','From installment'],...loans.flatMap(l=>l.tx.filter(t=>!t.deleted).map(t=>[l.name,t.date,types[t.type],amt(t.n),amt(t.own||0),t.ref,t.note,t.type===3?t.index+1:'']))].map(r=>r.map(quote).join(',')).join('\r\n'):JSON.stringify({version:1,loans})
+ const data=csv?'\ufeff'+[['Loan','Borrower','Date','Type','Amount PHP','Personal PHP','Reference','Remarks','From installment'],...loans.flatMap(l=>l.tx.filter(t=>!t.deleted).map(t=>[l.name,borrowerName(l),t.date,typesFor(l)[t.type],amt(t.n),amt(t.own||0),t.ref,t.note,t.type===3?t.index+1:'']))].map(r=>r.map(quote).join(',')).join('\r\n'):JSON.stringify({version:1,loans})
  const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([data],{type:csv?'text/csv':'application/json'}));a.download='GGives-'+today()+(csv?'.csv':'.json');a.click();setTimeout(()=>URL.revokeObjectURL(a.href),10000)
 }
 $('#backup').onchange=async e=>{
@@ -180,9 +185,9 @@ $('#backup').onchange=async e=>{
  try{
  const data=JSON.parse(await file.text())
  check(data.version===1&&Array.isArray(data.loans)&&data.loans.length)
- data.loans.forEach(l=>{calculate(l);check(l.tx.every(t=>typeof t.own==='number'&&typeof t.index==='number'&&[true,false,undefined].includes(t.deleted)))})
- confirmAction('Replace all local loans with '+data.loans.length+' from backup?',async()=>{await save(data.loans,0);page=0;reset()})
- }catch{sheet('Restore failed','Choose a valid GGives JSON backup.')}
+ data.loans.forEach(l=>{check(l.borrower===undefined||(typeof l.borrower==='string'&&l.borrower.trim()&&l.borrower.length<=140));calculate(l);check(l.tx.every(t=>typeof t.own==='number'&&typeof t.index==='number'&&[true,false,undefined].includes(t.deleted)))})
+ confirmAction('Replace all '+loans.length+' local loans with '+data.loans.length+' from backup? Changes since export will be lost.',async()=>{await save(data.loans,0);page=0;reset()})
+ }catch{sheet('Restore failed','No loans were replaced. Choose a valid GGives JSON backup.')}
 }
 const menus=items=>items.map(([a,t])=>b(a,t,a.startsWith('tx:')?'menu '+transactionTones[Number(a.slice(3))]:'menu')).join('')
 async function act(a,i){
@@ -193,17 +198,19 @@ async function act(a,i){
  dlg.className='drawer';dirty=false;submit=null
  dlg.innerHTML='<strong tabindex="-1" autofocus>GGives</strong>'+menus([['manage','Manage loans'],['backup','Backup & restore'],['help','How it works'],['install','Install app'],['refresh','Refresh app'],['about','About GGives']])
  openLayer(dlg);break
- case 'manage':sheet('Manage loans',loans.map((l,j)=>row('setup:'+j,esc(l.name),money(l.total),'Edit schedule')).join('')+b('new','Add loan','primary'));break
+ case 'manage':sheet('Manage loans',loans.map((l,j)=>row('setup:'+j,esc(l.name),money(l.total),esc(borrowerName(l)))).join('')+b('new','Add loan','primary'));break
  case 'new':setup();break
  case 'setup':setup(i);break
  case 'generate':generate();break
- case 'backup':sheet('Backup & restore','<p>Records stay on this device. Save a private copy before clearing data or changing phones. Backups include deleted entries.</p>'+menus([['json','Export JSON backup'],['csv','Export active history as CSV'],['restore','Restore JSON backup']]));break
+ case 'backup':sheet('Backup & restore',backupGuide+menus([...(loans.length?[[ 'json','Export JSON backup'],['csv','Export active history as CSV']]:[]),['restore','Restore JSON backup']]));break
  case 'json':case 'csv':download(a==='csv');break
  case 'restore':$('#backup').click();break
- case 'help':sheet('How it works','<p>Enter past transactions in date order. Record receipts before spending on the same day. Each loan has separate funds.</p><p>Available cash covers the earliest unpaid months. Money used is due back in the final months. Daryl covers the rest. Check Home for shortages within seven days, even if your own contribution is due later.</p><p>Funded means cash is ready. Record Paid to GGives after sending payment. Extra payments roll forward. Tap history to correct entries or use Deleted to restore them.</p>');break
+ case 'help':help();break
+ case 'welcome':welcome();break
+ case 'done':dlg.close();break
  case 'install':sheet('Install GGives','<p>iPhone · In Safari tap Share, then Add to Home Screen.</p><p>Android · In Chrome open the menu and choose Install app or Add to Home screen.</p>Install before entering records. Browser and installed storage may be separate. Export a backup to transfer data.');break
- case 'about':sheet('GGives v1.2','<p>Independent manual tracker. No connection to GCash, automatic payments, cloud sync or background reminders.</p>Amounts in PHP · Manila dates');break
- case 'plus':$('aside').innerHTML='<article>'+menus(types.map((t,j)=>['tx:'+j,t]))+'</article>'+ib('collapse','close');break
+ case 'about':sheet('GGives v1.2.1','<p>Independent manual tracker. No connection to GCash, automatic payments, cloud sync or background reminders.</p>Amounts in PHP · Manila dates');break
+ case 'plus':$('aside').innerHTML='<article>'+menus(typesFor(loan).map((t,j)=>['tx:'+j,esc(t)]))+'</article>'+ib('collapse','close');break
  case 'collapse':$('aside').innerHTML=ib('plus','add');break
  case 'tx':transaction(i);break
  case 'edit':transaction(loan.tx[i].type,i);break
@@ -211,7 +218,7 @@ async function act(a,i){
  case 'all':$('#amount').value=amt(state.owe);$('#amount').dispatchEvent(new Event('input',{bubbles:true}));break
  case 'detail':{
  const r=state.rows[i]
- sheet(pretty(r.date),[['Installment',r.n],['Paid to GGives',r.n-r.left],['Available funds',r.fund],['Awaiting Daryl',r.daryl],['My contribution',r.me],['Remaining',r.left]].map(([t,n],j)=>'<p>'+line(t,'<b class="'+(['','sent','returned','received','pending','used'][j]||'')+'">'+money(n)+'</b>')+'</p>').join('')+(r.left?b('pay:'+i,'Record GGives payment','primary'):''))
+ sheet(pretty(r.date),[['Installment',r.n],['Paid to GGives',r.n-r.left],['Available funds',r.fund],['Awaiting '+who(),r.daryl],['My contribution',r.me],['Remaining',r.left]].map(([t,n],j)=>'<p>'+line(t,'<b class="'+(['','sent','returned','received','pending','used'][j]||'')+'">'+money(n)+'</b>')+'</p>').join('')+(r.left?b('pay:'+i,'Record GGives payment','primary'):''))
  break}
  case 'pay':transaction(3,undefined,i);break
  case 'close':closeSheet();break
@@ -372,4 +379,53 @@ const transactionTones=['received','used','returned','sent']
 function statusChip(r){
  const tone=!r.left?'returned':r.date<today()?'used':r.fund===r.left?'sent':r.me||r.fund?'pending':'received'
  return '<span class="tag '+tone+'">'+status(r)+'</span>'
+}
+
+const welcomeKey='ggives.hideWelcome'
+function welcomeHidden(){
+ try{return localStorage.getItem(welcomeKey)==='yes'}catch{return false}
+}
+const backupGuide=`
+ <h2>Export a backup</h2>
+ <p>Open ☰ → Backup &amp; restore → <b>Export JSON backup</b>. Save the .json file in a private folder such as iCloud Drive. Check that it’s there and keep an older copy too.</p>
+ <h2>Import a backup</h2>
+ <p>Open ☰ → Backup &amp; restore → <b>Restore JSON backup</b>. Choose the dated .json file, check the loan count and confirm. Compare your balances and latest entries afterward.</p>
+ <div class="warn used"><b>Restore replaces all loans.</b> Export current records first. Restoring an older file removes newer entries. CSV is for review only.</div>`
+function welcome(){
+ sheet('Welcome to GGives',`
+ <div class="warn pending"><b>Only this device holds your records.</b> There’s no automatic cloud backup. Export after recording payments and before changing phones, clearing site data or reinstalling.</div>
+ ${backupGuide}
+ <p><b class="returned">Do</b> keep the original device until you’ve checked the transfer.</p>
+ <p><b class="used">Don’t</b> share or edit the backup. It contains private loan details, including deleted transactions.</p>
+ <div class="welcomeActions"><label><input type="checkbox" id="hideWelcome" ${welcomeHidden()?'checked':''}>Do not show again</label>
+ ${b('done','Got it','primary')}</div>
+ <small>Reopen from ☰ → How it works → Welcome &amp; backup tips.</small>`)
+ $('#hideWelcome').onchange=e=>{
+  try{localStorage.setItem(welcomeKey,e.target.checked?'yes':'no')}
+  catch{e.target.checked=false;$('.error').textContent='Could not save your preference on this device.'}
+ }
+}
+function help(){
+ sheet('How it works',`<div class="guide">
+ <p>GGives tracks money manually. It doesn’t send payments or check your GCash account. Open Home to review due dates.</p>
+ ${b('welcome','Welcome & backup tips','blue')}
+ <h2>1. Set up each loan</h2>
+ <p>Open ☰ → Manage loans → Add loan. Enter a loan name, borrower and total including interest. Generate the schedule, check each date and amount against GGives, then save. The last payment absorbs any difference.</p>
+ <p>Tap a loan to edit its borrower. This updates the name on past transactions too. Each loan has separate funds. Use the selector at the top to switch loans.</p>
+ <h2>2. Record what happened</h2>
+ <p>Tap + and enter transactions in date order. For the same day, record receipts before spending those funds.</p>
+ <p><b class="received">Received from the borrower</b> reduces their balance and adds cash. Record advance payments here.</p>
+ <p><b class="used">Money used</b> reduces cash and increases what you owe back. The borrower keeps credit for their payment.</p>
+ <p><b class="returned">Money returned</b> puts cash back into the fund. The installment remains unpaid until you send the money to GGives.</p>
+ <p><b class="sent">Paid to GGives</b> records a payment you already sent. Choose the starting installment. Extra money covers later installments in order.</p>
+ <h2>3. Avoid counting a return twice</h2>
+ <p>For a ₱5,000 payment using ₱3,000 from the fund and ₱2,000 of your own return, enter ₱5,000 as the total and ₱2,000 as Personal return.</p>
+ <p>If paying entirely from your return, leave the total blank. If you already logged Money returned, enter only the total. Personal return cannot exceed what you owe back.</p>
+ <h2>4. Read your schedule</h2>
+ <p><b class="sent">Fully funded</b> means cash is ready. <b class="returned">Paid</b> means the payment was recorded. Available funds cover the earliest unpaid installments. Your outstanding usage is assigned from the last month backward.</p>
+ <p>My next contribution assumes the borrower pays on time. Check the next due date separately. Home flags shortages within seven days and overdue balances.</p>
+ <h2>5. Correct mistakes</h2>
+ <p>Tap an entry in History to edit or delete it. Choose Deleted in the type filter to restore an entry. If a correction would leave a later payment short, check the related entries first.</p>
+ ${backupGuide}
+ ${b('backup','Open backup & restore','primary')}</div>`)
 }

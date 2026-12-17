@@ -19,7 +19,7 @@ function calculate(l){
  const {date,n,type,own,index}=t
  check(dateOK(date)&&valid(n)&&[0,1,2,3].includes(type)&&typeof t.note==='string'&&typeof t.ref==='string','Check the transaction date, amount and type.')
  if(t.deleted===true)continue
- if(type===0){cash+=n;received+=n;check(received<=sum,'Receipt exceeds Daryl’s balance.')}
+ if(type===0){cash+=n;received+=n;check(received<=sum,'Receipt exceeds the borrower’s remaining balance.')}
  if(type===1){cash-=n;used+=n}
  if(type===2){cash+=n;returned+=n}
  if(type===3){

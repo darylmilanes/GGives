@@ -83,3 +83,11 @@ dialog.picker[open]{max-height:min(80dvh,var(--visible-height,100dvh))}
 .row .tag{margin-top:3px}
 aside .menu{background:var(--tint);margin-block:4px;padding-inline:14px}
 #preview article{background:#f6f9ff}
+dialog h1[tabindex="-1"]:focus{outline:none}
+dialog h1,.menu,.choice,.line,.row{overflow-wrap:anywhere}
+.welcomeActions{display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;padding:8px 0}
+.welcomeActions label{display:flex;align-items:center;min-height:44px;gap:8px;margin:0;font-size:13px}
+#hideWelcome{appearance:auto;-webkit-appearance:checkbox;width:19px;min-width:19px;height:19px;min-height:19px;margin:0;accent-color:#075fe4;border-radius:4px}
+#hideWelcome:focus{box-shadow:none}
+#hideWelcome:focus-visible{outline:2px solid #5675a1;outline-offset:3px}
+.guide h2{margin-top:18px}
