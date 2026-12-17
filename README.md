@@ -1,0 +1,21 @@
+# GGives v1.0
+
+Independent manual tracker for Daryl’s payments and his partner’s use of those funds. No GCash connection, automatic collections or background alerts.
+
+## Publish
+Serve these root files over HTTPS. On GitHub open Settings → Pages → Deploy from a branch → main → / (root) → Save. Use the URL Pages reports. Keep the exact case of GGives. No build, API keys, Firebase or server database required. For local development run `python3 -m http.server 8080` and visit http://localhost:8080/.
+
+Install via Safari Share → Add to Home Screen or Chrome → Install app. Install before entering financial records. Allow the first online load to complete before going offline. The header refresh checks for app updates. Keep asset versions and service worker cache names aligned on upgrades.
+
+## Start
+Create a separate schedule per loan. Enter the total including interest. Review the generated last installment, which absorbs differences. Backfill transactions by date, in actual order for same-day transactions. Once entries exist, schedule dates and amounts can be adjusted while preserving installment numbers and the total.
+
+Receipts lower Daryl’s debt. Usage creates a return obligation. Returns replenish cash. Record actual payments separately, starting at the selected installment and rolling forward. A personal share entered within a payment counts as a simultaneous return up to outstanding usage. Direct advances unrelated to money used are unsupported.
+
+Cash funds the earliest unpaid months. Outstanding usage covers the latest. The rest assumes Daryl pays on time. Check each loan for imminent shortages. Dates use Manila time. History shows gross amounts including any personal share. Corrections replay all entries. Deleted transactions are retained and restorable via History → Deleted.
+
+## Privacy
+Only app code and artwork belong in GitHub. IndexedDB is local to the browser and origin, with no account or sync. Use a trusted device and origin. Clearing storage or changing browsers can lose access. Export private JSON regularly, especially before changing devices. Restore replaces all loans after confirmation. CSV is for review only.
+
+## Verification
+Run `node test.cjs`. Before relying on records, check setup, editing, backup restore, offline launch, refresh and standalone layout on the intended phone. No live device or deployment verification included.
