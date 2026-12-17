@@ -1,4 +1,4 @@
-# GGives v1.2.1
+# GGives v1.2.2
 
 Independent manual tracker for borrower payments and use of those funds. No GCash connection, automatic collections or background alerts.
 
@@ -12,7 +12,7 @@ Create a separate schedule per loan. Enter the total including interest. Review 
 
 Receipts lower the borrower’s debt. Usage creates a return obligation. Returns replenish cash. Record actual payments separately, starting at the selected installment and rolling forward. A personal share entered within a payment counts as a simultaneous return up to outstanding usage. Direct advances unrelated to money used are unsupported.
 
-Cash funds the earliest unpaid months. Outstanding usage covers the latest. The rest assumes the borrower pays on time. Check each loan for imminent shortages. Dates use Manila time. History shows gross amounts including any personal share. Corrections replay all entries. Deleted transactions are retained and restorable via History → Deleted.
+Cash funds the earliest unpaid months. Borrower receipts protect the earliest months. Return obligations are deferred until covered installments would otherwise be short. Check each loan for imminent shortages. Dates use Manila time. History shows gross amounts including any personal share. Corrections replay all entries. Deleted transactions are retained and restorable via History → Deleted.
 
 ## Privacy
 Only app code and artwork belong in GitHub. IndexedDB is local to the browser and origin, with no account or sync. Use a trusted device and origin. Clearing storage or changing browsers can lose access. Export private JSON regularly, especially before changing devices. Restore replaces all loans after confirmation. CSV is for review only.
@@ -30,5 +30,8 @@ Dialogs freeze the underlying page and restore its scroll position after the las
 
 Device check still required on iOS Safari and installed mode. From a scrolled schedule open Paid to GGives, focus the amount, scroll to both ends, open and close the date picker and discard confirmation, then close the sheet and verify the schedule position.
 
-## v1.2.1
+## v1.2.2
 Set Borrower when adding a loan. Under Manage loans, select an existing loan to change its borrower across all receipts. Older loans and backups without a borrower retain Daryl as the editable default. The welcome preference stays on this device. Reopen it from How it works → Welcome & backup tips. Export JSON regularly and before restoring. Restore replaces all loans. CSV includes the borrower and cannot be imported. No Firebase changes.
+
+## v1.2.2
+Home separates the borrower’s next payment from the next return. Actual advances extend coverage. Future payments are never assumed to arrive early. A partial advance reduces the first remaining amount. Directing a payment past an unpaid installment can produce an allocation warning. Review the payment in History. Balances and transaction storage are unchanged. The floating menu uses individual animated pills and respects reduced motion. Check animation on an installed phone after publishing.

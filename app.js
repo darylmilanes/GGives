@@ -45,31 +45,34 @@ async function save(list,selected=id){
  })
  rev++;loans=list;id=selected;dirty=false;dlg.close();render();toast('Saved')
 }
-const status=r=>!r.left?'Paid':r.date<today()?'Overdue':r.fund===r.left?'Fully funded':r.fund?'Partially funded':r.me&&r.daryl?'Shared':r.me?'To return':'Awaiting '+who()
+const status=r=>!r.left?'Paid':r.date<today()?'Overdue':r.misapplied?'Check allocation':r.fund===r.left?'Fully funded':r.fund?'Partially funded':r.me&&r.daryl?'Shared':r.me?'To return':'Awaiting '+who()
 function home(){
  const {cash,debt,owe,balance,next:r,first:f,used,returned,paid,received,rows}=state
  const tile=(t,n,c)=>`<div><small>${t}</small><b class="${n?c:''}">${money(n)}</b></div>`
  const bar=(t,n,total)=>line(t,'<small>'+money(n)+' · '+Math.round(100*n/total)+'%</small>')+`<progress aria-label="${t}" max="${total}" value="${n}"></progress>`
+ const due=state.borrowerNext
  const through=rows.filter(x=>x.left&&x.fund===x.left).at(-1)
  const days=r?(Date.parse(r.date)-Date.parse(today()))/86400000:0
  return (r?`<article class="hero">${line('Next GGives payment',statusChip(r))}<strong>${money(r.left)}</strong>${pretty(r.date)} · ${days===0?'Due today':Math.abs(days)+' days '+(days<0?'overdue':'left')}</article>`:card('All GGives installments paid.'))+
  (r&&days<=7?`<div class="warn ${days<0?"used":r.left===r.fund?"returned":"pending"}">${days<0?'Overdue':days?'Due soon':'Due today'} · ${r.left>r.fund?money(r.left-r.fund)+' short. '+(r.daryl?money(r.daryl)+' expected from '+who()+'. ':'')+(r.me?money(r.me)+' to return.':''):'Funds ready. Record payment once sent.'}</div>`:'')+
+ (rows.some(x=>x.misapplied)?'<div class="warn used">A later installment was paid before an earlier one. Check History for the payment’s starting installment. The borrower keeps their advance credit.</div>':'')+
  card(`<div class="grid">${tile(who()+'’s balance',debt,'received')}${tile('Available funds',cash,'green')}${tile('My outstanding balance',owe,'red')}${tile('GGives balance',balance,'red')}</div>`)+
+ card('<h2>'+who()+'’s next payment</h2>'+(due?'<strong class="received">'+money(due.daryl)+'</strong> by '+pretty(due.date)+(due.date<today()?' · Overdue':''):'Paid in full'))+
  card(line('<h2>My next contribution</h2>',icon('Schedule'))+(f?`<strong class="pending">${money(f.me)}</strong> by ${pretty(f.date)}`:'No money to return.')+
  '<small>'+(through?'Funds cover payments through '+pretty(through.date)+'. ':'')+(debt?'Projection assumes '+who()+' pays on schedule.':who()+' has paid in full.')+'</small>')+
  card('<h2>Progress</h2>'+bar(who()+'’s payments',received,loan.total)+bar('GGives payments',paid,loan.total)+(used?bar('Money returned',returned,used):''))
 }
 function render(){
  loan=loans[id];state=loan&&calculate(loan)
- $('header').innerHTML=ib('menu','menu')+'<img src="icon-192.png" alt=""><strong>GGives</strong><small style="margin-right:auto">v1.2.1</small>'+ib('refresh','refresh')
+ $('header').innerHTML=ib('menu','menu')+'<img src="icon-192.png" alt=""><strong>GGives</strong><small style="margin-right:auto">v1.2.2</small>'+ib('refresh','refresh')
  $('nav').innerHTML=['Home','Schedule','History'].map((n,i)=>b('page:'+i,icon(n)+n,page===i?'active':'')).join('')
- $('aside').innerHTML=loan?ib('plus','add'):''
+ $('aside').innerHTML=loan?'<div id="fabItems" inert aria-hidden="true">'+menus(typesFor(loan).map((t,j)=>['tx:'+j,esc(t)]))+'</div><button type="button" data-a="plus" aria-label="Add transaction" aria-controls="fabItems" aria-expanded="false">'+icon('add')+'</button>':''
  if(!loan){main.innerHTML=card('<h1>Plan your first payment</h1><p>Set up a loan to see what’s covered and when to put money back.</p>'+b('new','Set up loan','primary')+b('restore','Restore backup','blue')+'<small>Records stay on this device. Export backups before clearing data or changing phones.</small>');return}
  let html=`<select aria-label="Current loan" id="loan">${loans.map((l,i)=>opt(i,l.name+' · '+borrowerName(l),id===i)).join('')}</select>`
  if(!page)html+=home()
  if(page===1){
  html+='<div class="tabs">'+['All','Upcoming','Paid','My share'].map((n,i)=>b('filter:'+i,n,i===filter?'active':'')).join('')+'</div>'
- html+=card(state.rows.map((r,i)=>[true,r.left,!r.left,r.me][filter]?row('detail:'+i,pretty(r.date),money(r.left||r.n),[r.fund?'Funded':'',r.daryl?who():'',r.me?'Me '+money(r.me):''].filter(Boolean).join(' · '),statusChip(r)):'').join('')||'No matching installments.')
+ html+=card(state.rows.map((r,i)=>[true,r.left,!r.left,r.me][filter]?row('detail:'+i,pretty(r.date),money(r.left||r.n),[r.fund?'Funded':'',r.daryl?who()+' '+money(r.daryl):'',r.me?'Me '+money(r.me):''].filter(Boolean).join(' · '),statusChip(r)):'').join('')||'No matching installments.')
  }
  if(page===2){
  html+=`<div class="pair"><select aria-label="Type" id="kind">${['All transactions',...typesFor(loan),'Deleted'].map((t,i)=>opt(i,t,filter===i)).join('')}</select><select aria-label="Month" id="months">${opt('','All months',!month)}${[...new Set(loan.tx.map(t=>t.date.slice(0,7)))].sort().reverse().map(m=>opt(m,m,m===month)).join('')}</select></div>`
@@ -209,9 +212,8 @@ async function act(a,i){
  case 'welcome':welcome();break
  case 'done':dlg.close();break
  case 'install':sheet('Install GGives','<p>iPhone · In Safari tap Share, then Add to Home Screen.</p><p>Android · In Chrome open the menu and choose Install app or Add to Home screen.</p>Install before entering records. Browser and installed storage may be separate. Export a backup to transfer data.');break
- case 'about':sheet('GGives v1.2.1','<p>Independent manual tracker. No connection to GCash, automatic payments, cloud sync or background reminders.</p>Amounts in PHP · Manila dates');break
- case 'plus':$('aside').innerHTML='<article>'+menus(typesFor(loan).map((t,j)=>['tx:'+j,esc(t)]))+'</article>'+ib('collapse','close');break
- case 'collapse':$('aside').innerHTML=ib('plus','add');break
+ case 'about':sheet('GGives v1.2.2','<p>Independent manual tracker. No connection to GCash, automatic payments, cloud sync or background reminders.</p>Amounts in PHP · Manila dates');break
+ case 'plus':toggleFab(!$('#fabItems').classList.contains('expanded'));break
  case 'tx':transaction(i);break
  case 'edit':transaction(loan.tx[i].type,i);break
  case 'delete':confirmAction('Move this entry to Deleted?',()=>toggle(i));break
@@ -228,7 +230,7 @@ async function act(a,i){
 document.addEventListener('click',e=>{
  const btn=e.target.closest('[data-a]')
  if(dlg.className==='drawer'&&dlg.open)dlg.close()
- if($('aside article')&&!e.target.closest('aside>button'))$('aside').innerHTML=ib('plus','add')
+ if($('#fabItems.expanded')&&!e.target.closest('aside>button'))toggleFab(false)
  if(!btn||busy)return
  const [a,i]=btn.dataset.a.split(':')
  act(a,i===undefined?undefined:Number(i)).catch(fail)
@@ -422,10 +424,23 @@ function help(){
  <p>For a ₱5,000 payment using ₱3,000 from the fund and ₱2,000 of your own return, enter ₱5,000 as the total and ₱2,000 as Personal return.</p>
  <p>If paying entirely from your return, leave the total blank. If you already logged Money returned, enter only the total. Personal return cannot exceed what you owe back.</p>
  <h2>4. Read your schedule</h2>
- <p><b class="sent">Fully funded</b> means cash is ready. <b class="returned">Paid</b> means the payment was recorded. Available funds cover the earliest unpaid installments. Your outstanding usage is assigned from the last month backward.</p>
- <p>My next contribution assumes the borrower pays on time. Check the next due date separately. Home flags shortages within seven days and overdue balances.</p>
+ <p><b class="sent">Fully funded</b> means cash is ready. <b class="returned">Paid</b> means the payment was recorded. Available funds cover the earliest unpaid installments. Borrower payments cover the first months in order, even if you spend the money. Your return is due as late as possible without leaving a covered month short. Once the borrower pays in full, your returns cover the final installments.</p>
+ <p>A new advance can push your contribution later. Spending or returning money never changes the borrower’s next due date. Check the next due date separately. Home flags shortages within seven days and overdue balances.</p>
  <h2>5. Correct mistakes</h2>
  <p>Tap an entry in History to edit or delete it. Choose Deleted in the type filter to restore an entry. If a correction would leave a later payment short, check the related entries first.</p>
  ${backupGuide}
  ${b('backup','Open backup & restore','primary')}</div>`)
 }
+
+function toggleFab(open){
+ const items=$('#fabItems'),button=$('aside>button')
+ items.classList.toggle('expanded',open)
+ items.toggleAttribute('inert',!open)
+ items.setAttribute('aria-hidden',String(!open))
+ button.setAttribute('aria-expanded',String(open))
+ button.setAttribute('aria-label',open?'Close transaction menu':'Add transaction')
+ if(!open&&items.contains(document.activeElement))button.focus({preventScroll:true})
+}
+document.addEventListener('keydown',e=>{
+ if(e.key==='Escape'&&$('#fabItems.expanded'))toggleFab(false)
+})

@@ -32,12 +32,26 @@ function calculate(l){
  check(cash>=0,'Insufficient funds on '+date+'. Check earlier entries or enter your personal share.')
  check(returned<=used,'Return exceeds money used as of '+date+'.')
  }
- let available=cash,mine=used-returned
- for(const r of rows){r.fund=Math.min(available,r.left);available-=r.fund}
+ // Reserve the borrower's unpaid balance from the end of the original
+ // schedule. Payments to GGives and withdrawals cannot move that boundary.
+ let debt=sum-received
  for(const r of [...rows].reverse()){
- r.me=Math.min(mine,r.left-r.fund);mine-=r.me;r.daryl=r.left-r.fund-r.me
+  r.daryl=Math.min(debt,r.n)
+  debt-=r.daryl
  }
- return {rows,cash,used,returned,received,paid,debt:sum-received,owe:used-returned,balance:sum-paid,next:rows.find(r=>r.left),first:rows.find(r=>r.me)}
+ // Cash goes first. Defer unused return obligations until a shortage
+ // would otherwise require collecting a protected installment twice.
+ let available=cash,mine=used-returned
+ for(const r of rows){
+  r.fund=Math.min(available,r.left)
+  available-=r.fund
+  const gap=r.left-r.fund
+  r.me=Math.min(mine,Math.max(0,gap-r.daryl))
+  mine-=r.me
+  // A payment directed to a later installment may have used earlier cash.
+  r.misapplied=Math.max(0,gap-r.me-r.daryl)
+ }
+ return {rows,cash,used,returned,received,paid,debt:sum-received,owe:used-returned,balance:sum-paid,next:rows.find(r=>r.left),borrowerNext:rows.find(r=>r.daryl),first:rows.find(r=>r.me)}
 }
 if(typeof module!=='undefined')module.exports={calculate,monthly,paymentParts}
 
