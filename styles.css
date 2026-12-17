@@ -60,3 +60,26 @@ input:focus,.dateField:focus,.choice:focus{border-color:#7399c6;background-color
 .picker button:disabled{opacity:.35}
 .options>.line button{font-size:24px}
 @media(max-width:359px){.pair{grid-template-columns:minmax(0,1fr);gap:0}.pair .dateField{text-align:left;padding-inline:13px}}
+
+/* Keep the document stationary, even when the sheet reaches either end. */
+html.modal-open,html.modal-open body{overflow:hidden;overscroll-behavior:none}
+html.modal-open body{position:fixed;inset:var(--page-top) 0 auto;width:100%}
+dialog[open]{
+ overflow-y:auto;overflow-x:hidden;overscroll-behavior-y:contain;
+ -webkit-overflow-scrolling:touch;scroll-padding-block:12px 78px;
+ bottom:var(--keyboard-gap,0px);max-height:min(92dvh,var(--visible-height,100dvh))
+}
+dialog[open]::backdrop{touch-action:none}
+dialog.drawer[open]{max-height:100dvh}
+dialog.picker[open]{max-height:min(80dvh,var(--visible-height,100dvh))}
+.received{--ink:#5d3ca8;--tint:#f0eafe}
+.sent{--ink:#094da7;--tint:#e5efff}
+.returned{--ink:#00674e;--tint:#d9f7eb}
+.used{--ink:#ab2235;--tint:#ffe6ea}
+.pending{--ink:#874200;--tint:#fff0d1}
+.received,.sent,.returned,.used,.pending{color:var(--ink)}
+.tag,.warn{background:var(--tint)}
+.tag{display:inline-block;border-radius:16px;padding:4px 9px;font-weight:600;font-size:11px;line-height:1.4}
+.row .tag{margin-top:3px}
+aside .menu{background:var(--tint);margin-block:4px;padding-inline:14px}
+#preview article{background:#f6f9ff}

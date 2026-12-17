@@ -1,4 +1,4 @@
-# GGives v1.1
+# GGives v1.2
 
 Independent manual tracker for Daryl’s payments and his partner’s use of those funds. No GCash connection, automatic collections or background alerts.
 
@@ -24,3 +24,8 @@ Run `node test.cjs`. Before relying on records, check setup, editing, backup res
 In Paid to GGives, leave the total blank and enter Personal return to pay directly. For a mixed payment enter the entire payment as Total and the amount you are returning as Personal return. These fields are never added together. A single history entry handles both effects. Editing a saved payment displays its full total.
 
 This release adds app-rendered calendar and option sheets, inline validation and stable field sizing. The operating system still provides the keyboard, backup file chooser and installation prompts. Refresh from the header when online. The database and v1.0 backup format are unchanged. No Firestore rules apply.
+
+## v1.2
+Dialogs freeze the underlying page and restore its scroll position after the last dialog closes. The visible viewport limits sheet height when the keyboard opens. Purple identifies Daryl, blue identifies GGives payments or funded installments, green marks returns and settled installments, amber marks pending contributions, and red identifies usage, outstanding obligations or overdue items. Labels and signs remain visible. No storage or Firebase changes.
+
+Device check still required on iOS Safari and installed mode. From a scrolled schedule open Paid to GGives, focus the amount, scroll to both ends, open and close the date picker and discard confirmation, then close the sheet and verify the schedule position.

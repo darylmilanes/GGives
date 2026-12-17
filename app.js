@@ -49,16 +49,16 @@ function home(){
  const bar=(t,n,total)=>line(t,'<small>'+money(n)+' · '+Math.round(100*n/total)+'%</small>')+`<progress aria-label="${t}" max="${total}" value="${n}"></progress>`
  const through=rows.filter(x=>x.left&&x.fund===x.left).at(-1)
  const days=r?(Date.parse(r.date)-Date.parse(today()))/86400000:0
- return (r?`<article class="hero">${line('Next GGives payment','<span class="badge">'+status(r)+'</span>')}<strong>${money(r.left)}</strong>${pretty(r.date)} · ${days===0?'Due today':Math.abs(days)+' days '+(days<0?'overdue':'left')}</article>`:card('All GGives installments paid.'))+
- (r&&days<=7?`<div class="warn">${days<0?'Overdue':days?'Due soon':'Due today'} · ${r.left>r.fund?money(r.left-r.fund)+' short. '+(r.daryl?money(r.daryl)+' expected from Daryl. ':'')+(r.me?money(r.me)+' to return.':''):'Funds ready. Record payment once sent.'}</div>`:'')+
- card(`<div class="grid">${tile('Daryl’s balance',debt,'green')}${tile('Available funds',cash,'green')}${tile('My outstanding balance',owe,'red')}${tile('GGives balance',balance,'red')}</div>`)+
- card(line('<h2>My next contribution</h2>',icon('Schedule'))+(f?`<strong class="blue">${money(f.me)}</strong> by ${pretty(f.date)}`:'No money to return.')+
+ return (r?`<article class="hero">${line('Next GGives payment',statusChip(r))}<strong>${money(r.left)}</strong>${pretty(r.date)} · ${days===0?'Due today':Math.abs(days)+' days '+(days<0?'overdue':'left')}</article>`:card('All GGives installments paid.'))+
+ (r&&days<=7?`<div class="warn ${days<0?"used":r.left===r.fund?"returned":"pending"}">${days<0?'Overdue':days?'Due soon':'Due today'} · ${r.left>r.fund?money(r.left-r.fund)+' short. '+(r.daryl?money(r.daryl)+' expected from Daryl. ':'')+(r.me?money(r.me)+' to return.':''):'Funds ready. Record payment once sent.'}</div>`:'')+
+ card(`<div class="grid">${tile('Daryl’s balance',debt,'received')}${tile('Available funds',cash,'green')}${tile('My outstanding balance',owe,'red')}${tile('GGives balance',balance,'red')}</div>`)+
+ card(line('<h2>My next contribution</h2>',icon('Schedule'))+(f?`<strong class="pending">${money(f.me)}</strong> by ${pretty(f.date)}`:'No money to return.')+
  '<small>'+(through?'Funds cover payments through '+pretty(through.date)+'. ':'')+(debt?'Projection assumes Daryl pays on schedule.':'Daryl has paid in full.')+'</small>')+
  card('<h2>Progress</h2>'+bar('Daryl’s payments',received,loan.total)+bar('GGives payments',paid,loan.total)+(used?bar('Money returned',returned,used):''))
 }
 function render(){
  loan=loans[id];state=loan&&calculate(loan)
- $('header').innerHTML=ib('menu','menu')+'<img src="icon-192.png" alt=""><strong>GGives</strong><small style="margin-right:auto">v1.1</small>'+ib('refresh','refresh')
+ $('header').innerHTML=ib('menu','menu')+'<img src="icon-192.png" alt=""><strong>GGives</strong><small style="margin-right:auto">v1.2</small>'+ib('refresh','refresh')
  $('nav').innerHTML=['Home','Schedule','History'].map((n,i)=>b('page:'+i,icon(n)+n,page===i?'active':'')).join('')
  $('aside').innerHTML=loan?ib('plus','add'):''
  if(!loan){main.innerHTML=card('<h1>Plan your first payment</h1><p>Set up a loan to see what’s covered and when to put money back.</p>'+b('new','Set up loan','primary')+b('restore','Restore backup','blue')+'<small>Records stay on this device. Export backups before clearing data or changing phones.</small>');return}
@@ -66,11 +66,11 @@ function render(){
  if(!page)html+=home()
  if(page===1){
  html+='<div class="tabs">'+['All','Upcoming','Paid','My share'].map((n,i)=>b('filter:'+i,n,i===filter?'active':'')).join('')+'</div>'
- html+=card(state.rows.map((r,i)=>[true,r.left,!r.left,r.me][filter]?row('detail:'+i,pretty(r.date),money(r.left||r.n),[r.fund?'Funded':'',r.daryl?'Daryl':'',r.me?'Me '+money(r.me):''].filter(Boolean).join(' · '),status(r)):'').join('')||'No matching installments.')
+ html+=card(state.rows.map((r,i)=>[true,r.left,!r.left,r.me][filter]?row('detail:'+i,pretty(r.date),money(r.left||r.n),[r.fund?'Funded':'',r.daryl?'Daryl':'',r.me?'Me '+money(r.me):''].filter(Boolean).join(' · '),statusChip(r)):'').join('')||'No matching installments.')
  }
  if(page===2){
  html+=`<div class="pair"><select aria-label="Type" id="kind">${['All transactions',...types,'Deleted'].map((t,i)=>opt(i,t,filter===i)).join('')}</select><select aria-label="Month" id="months">${opt('','All months',!month)}${[...new Set(loan.tx.map(t=>t.date.slice(0,7)))].sort().reverse().map(m=>opt(m,m,m===month)).join('')}</select></div>`
- html+=card(loan.tx.map((t,i)=>({...t,i})).reverse().sort((a,b)=>b.date.localeCompare(a.date)).filter(t=>(filter===5?t.deleted:!t.deleted&&(!filter||filter===t.type+1))&&t.date.startsWith(month)).map(t=>row('edit:'+t.i,types[t.type],(t.type%2?'−':'+')+money(t.n),pretty(t.date),t.own?'Includes '+money(t.own)+' personal':'')).join('')||'No transactions here yet.')
+ html+=card(loan.tx.map((t,i)=>({...t,i})).reverse().sort((a,b)=>b.date.localeCompare(a.date)).filter(t=>(filter===5?t.deleted:!t.deleted&&(!filter||filter===t.type+1))&&t.date.startsWith(month)).map(t=>row('edit:'+t.i,types[t.type],'<b class="'+transactionTones[t.type]+'">'+(t.type%2?'−':'+')+money(t.n)+'</b>',pretty(t.date),t.own?'Includes '+money(t.own)+' personal':'')).join('')||'No transactions here yet.')
  }
  main.innerHTML=html
  customChoices(main)
@@ -87,7 +87,7 @@ function sheet(title,body,fn,label='Save',extra=''){
  dlg.className=''
  dlg.innerHTML=`<form novalidate autocomplete="off">${line('<h1>'+title+'</h1>',ib('close','close'))}${body}<div role="alert" class="error"></div>${fn?'<div class="actions">'+extra+b('close','Cancel')+'<button class="primary">'+label+'</button></div>':''}</form>`
  customChoices(dlg)
- if(!dlg.open)dlg.showModal()
+ if(!dlg.open)openLayer(dlg)
  dlg.scrollTop=0
 }
 function fail(e){let el=$('.error')||main;el.textContent=e.message;el.scrollIntoView({block:'nearest'})}
@@ -95,7 +95,7 @@ function confirmAction(title,fn){
  const d=document.createElement('dialog');document.body.append(d)
  d.innerHTML='<form method="dialog"><h2>'+title+'</h2><div class="actions"><button>Cancel</button><button value="yes" class="primary">Confirm</button></div></form>'
  d.onclose=async()=>{d.remove();if(d.returnValue==='yes')try{await fn()}catch(e){fail(e)}}
- d.showModal()
+ openLayer(d)
 }
 function closeSheet(){if(busy)return;dirty?confirmAction('Discard unsaved changes?',()=>dlg.close()):dlg.close()}
 dlg.oncancel=e=>{e.preventDefault();closeSheet()}
@@ -141,7 +141,7 @@ function transaction(type,i,index){
  list[id].tx[i??loan.tx.length]=record
  return list
  }
- sheet(types[type],'<small>'+esc(loan.name)+' · Available '+money(state.cash)+' · To return '+money(state.owe)+'</small>'+
+ sheet('<span class="'+transactionTones[type]+'">'+types[type]+'</span>','<small>'+esc(loan.name)+' · Available '+money(state.cash)+' · To return '+money(state.owe)+'</small>'+
  field('Transaction date','date',t?.date||today(),'date')+
  (payment?`<label>Apply from installment<select id="index">${state.rows.map((r,j)=>opt(j,pretty(r.date)+' · '+money(r.left)+' left',j===p)).join('')}</select></label>`:'')+
  field(payment?'Total payment (₱, optional with personal return)':'Amount (₱)','amount',t?amt(t.n):'','decimal',payment)+
@@ -153,7 +153,7 @@ function transaction(type,i,index){
  if(!val('amount')&&!(payment&&val('own'))){$('#preview').textContent='';return}
  try{
  const list=draft(),s=calculate(list[id]),f=s.first,old=state.first,rec=list[id].tx[i??loan.tx.length]
- $('#preview').innerHTML=card((payment?'<b>GGives payment · '+money(rec.n)+'</b><p>Personal return '+money(rec.own)+' · From funds '+money(rec.n-rec.own)+'</p>':'')+'Available after saving · '+money(s.cash)+'<p>My next contribution<br>'+(old?pretty(old.date)+' → ':'')+(f?money(f.me)+' by '+pretty(f.date):'None')+'</p>')
+ $('#preview').innerHTML=card((payment?'<b class="sent">GGives payment · '+money(rec.n)+'</b><p><span class="returned">Personal return '+money(rec.own)+'</span> · From funds '+money(rec.n-rec.own)+'</p>':'')+'Available after saving · '+money(s.cash)+'<p>My next contribution<br>'+(old?pretty(old.date)+' → ':'')+(f?money(f.me)+' by '+pretty(f.date):'None')+'</p>')
  }catch(e){$('#preview').textContent=e.message}
  }
  $('#amount').oninput=preview
@@ -184,7 +184,7 @@ $('#backup').onchange=async e=>{
  confirmAction('Replace all local loans with '+data.loans.length+' from backup?',async()=>{await save(data.loans,0);page=0;reset()})
  }catch{sheet('Restore failed','Choose a valid GGives JSON backup.')}
 }
-const menus=items=>items.map(([a,t])=>b(a,t,'menu')).join('')
+const menus=items=>items.map(([a,t])=>b(a,t,a.startsWith('tx:')?'menu '+transactionTones[Number(a.slice(3))]:'menu')).join('')
 async function act(a,i){
  switch(a){
  case 'page':page=i;reset();break
@@ -192,7 +192,7 @@ async function act(a,i){
  case 'menu':
  dlg.className='drawer';dirty=false;submit=null
  dlg.innerHTML='<strong tabindex="-1" autofocus>GGives</strong>'+menus([['manage','Manage loans'],['backup','Backup & restore'],['help','How it works'],['install','Install app'],['refresh','Refresh app'],['about','About GGives']])
- dlg.showModal();break
+ openLayer(dlg);break
  case 'manage':sheet('Manage loans',loans.map((l,j)=>row('setup:'+j,esc(l.name),money(l.total),'Edit schedule')).join('')+b('new','Add loan','primary'));break
  case 'new':setup();break
  case 'setup':setup(i);break
@@ -202,7 +202,7 @@ async function act(a,i){
  case 'restore':$('#backup').click();break
  case 'help':sheet('How it works','<p>Enter past transactions in date order. Record receipts before spending on the same day. Each loan has separate funds.</p><p>Available cash covers the earliest unpaid months. Money used is due back in the final months. Daryl covers the rest. Check Home for shortages within seven days, even if your own contribution is due later.</p><p>Funded means cash is ready. Record Paid to GGives after sending payment. Extra payments roll forward. Tap history to correct entries or use Deleted to restore them.</p>');break
  case 'install':sheet('Install GGives','<p>iPhone · In Safari tap Share, then Add to Home Screen.</p><p>Android · In Chrome open the menu and choose Install app or Add to Home screen.</p>Install before entering records. Browser and installed storage may be separate. Export a backup to transfer data.');break
- case 'about':sheet('GGives v1.1','<p>Independent manual tracker. No connection to GCash, automatic payments, cloud sync or background reminders.</p>Amounts in PHP · Manila dates');break
+ case 'about':sheet('GGives v1.2','<p>Independent manual tracker. No connection to GCash, automatic payments, cloud sync or background reminders.</p>Amounts in PHP · Manila dates');break
  case 'plus':$('aside').innerHTML='<article>'+menus(types.map((t,j)=>['tx:'+j,t]))+'</article>'+ib('collapse','close');break
  case 'collapse':$('aside').innerHTML=ib('plus','add');break
  case 'tx':transaction(i);break
@@ -211,7 +211,7 @@ async function act(a,i){
  case 'all':$('#amount').value=amt(state.owe);$('#amount').dispatchEvent(new Event('input',{bubbles:true}));break
  case 'detail':{
  const r=state.rows[i]
- sheet(pretty(r.date),[['Installment',r.n],['Paid to GGives',r.n-r.left],['Available funds',r.fund],['Awaiting Daryl',r.daryl],['My contribution',r.me],['Remaining',r.left]].map(([t,n])=>'<p>'+line(t,money(n))+'</p>').join('')+(r.left?b('pay:'+i,'Record GGives payment','primary'):''))
+ sheet(pretty(r.date),[['Installment',r.n],['Paid to GGives',r.n-r.left],['Available funds',r.fund],['Awaiting Daryl',r.daryl],['My contribution',r.me],['Remaining',r.left]].map(([t,n],j)=>'<p>'+line(t,'<b class="'+(['','sent','returned','received','pending','used'][j]||'')+'">'+money(n)+'</b>')+'</p>').join('')+(r.left?b('pay:'+i,'Record GGives payment','primary'):''))
  break}
  case 'pay':transaction(3,undefined,i);break
  case 'close':closeSheet();break
@@ -297,7 +297,7 @@ function customChoices(root){
    el.onclick=()=>choose(d,field,o.value,o.textContent)
    d.querySelector('.options').append(el)
   }
-  d.showModal()
+  openLayer(d)
  }
  }
 }
@@ -332,5 +332,44 @@ dlg.addEventListener('click',e=>{
   jump.onclick=()=>choose(d,field,now,pretty(now))
   body.append(jump)
  }
- paint();d.showModal()
+ paint();openLayer(d)
 })
+
+// Hold the original offset across nested pickers and confirmations.
+let frozenY=null
+function openLayer(layer){
+ const root=document.documentElement
+ if(frozenY===null){
+  frozenY=window.scrollY
+  root.style.setProperty('--page-top',-frozenY+'px')
+  root.classList.add('modal-open')
+  window.visualViewport?.addEventListener('resize',fitLayer)
+  window.visualViewport?.addEventListener('scroll',fitLayer)
+  fitLayer()
+ }
+ layer.addEventListener('close',releasePage,{once:true})
+ try{layer.showModal()}catch(error){releasePage();throw error}
+}
+function fitLayer(){
+ const view=window.visualViewport
+ if(!view)return
+ const style=document.documentElement.style
+ style.setProperty('--visible-height',view.height+'px')
+ style.setProperty('--keyboard-gap',Math.max(0,window.innerHeight-view.height-view.offsetTop)+'px')
+}
+function releasePage(){
+ if(frozenY===null||document.querySelector('dialog[open]'))return
+ const root=document.documentElement,y=frozenY
+ frozenY=null
+ window.visualViewport?.removeEventListener('resize',fitLayer)
+ window.visualViewport?.removeEventListener('scroll',fitLayer)
+ root.classList.remove('modal-open')
+ for(const key of ['--page-top','--visible-height','--keyboard-gap'])root.style.removeProperty(key)
+ window.scrollTo(0,y)
+}
+
+const transactionTones=['received','used','returned','sent']
+function statusChip(r){
+ const tone=!r.left?'returned':r.date<today()?'used':r.fund===r.left?'sent':r.me||r.fund?'pending':'received'
+ return '<span class="tag '+tone+'">'+status(r)+'</span>'
+}
